@@ -7,6 +7,13 @@ Sounds per Tastenkürzel abspielen, auch während ein Spiel im Vordergrund läuf
 - Ausgabegerät wählbar, z. B. ein virtuelles Kabel wie VB-Cable, das in Discord als Mikrofon eingestellt wird.
 - Läuft im Tray weiter, wenn das Fenster geschlossen wird.
 
+## Sounds für alle im Discord-Kanal
+
+1. Kostenloses virtuelles Kabel installieren (z. B. VB-Cable, vb-audio.com/Cable).
+2. In Soundpad bei **Ausgabe** „CABLE Input" wählen.
+3. Bei **Kopfhörer zusätzlich** deine Kopfhörer wählen, dann hörst du den Sound selbst auch.
+4. In Discord als Eingabegerät „CABLE Output" einstellen. Dann hören alle die Sounds. Deine Stimme geht dabei nicht mit, dafür braucht es einen Mixer (z. B. Voicemeeter).
+
 Zehnerblock-Kürzel gehen nur bei eingeschaltetem Num-Lock.
 
 ## Entwicklung

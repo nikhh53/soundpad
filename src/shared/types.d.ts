@@ -21,6 +21,8 @@ export interface State {
   volume: number;
   /** Leer = Standard-Ausgabe von Windows. */
   outputDeviceId: string;
+  /** Zweites Ausgabegerät, damit man den Sound selbst hört (z. B. Kopfhörer). Leer = aus. */
+  monitorDeviceId: string;
   /** Kürzel, das alle Sounds stoppt. */
   stopHotkey: string;
 }
@@ -43,7 +45,7 @@ export interface SoundpadApi {
   pickSounds(): Promise<Result<Snapshot>>;
   updatePad(id: string, patch: { name?: string; hotkey?: string; color?: PadColor; volume?: number; start?: number; end?: number }): Promise<Result<Snapshot>>;
   removePad(id: string): Promise<Result<Snapshot>>;
-  setSettings(patch: { volume?: number; outputDeviceId?: string; stopHotkey?: string }): Promise<Result<Snapshot>>;
+  setSettings(patch: { volume?: number; outputDeviceId?: string; monitorDeviceId?: string; stopHotkey?: string }): Promise<Result<Snapshot>>;
   readSound(id: string): Promise<ArrayBuffer | null>;
   pathForFile(file: File): string;
   onPlay(handler: (id: string) => void): void;

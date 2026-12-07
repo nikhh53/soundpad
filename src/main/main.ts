@@ -165,9 +165,10 @@ function setupIpc(): void {
   ipcMain.handle("settings:set", (_e, patch: unknown): Result<Snapshot> => {
     try {
       if (typeof patch !== "object" || patch === null) return fail("Ungültige Einstellung.");
-      const p = patch as { volume?: unknown; outputDeviceId?: unknown; stopHotkey?: unknown };
+      const p = patch as { volume?: unknown; outputDeviceId?: unknown; monitorDeviceId?: unknown; stopHotkey?: unknown };
       if (typeof p.volume === "number" && p.volume >= 0 && p.volume <= 1) state.volume = p.volume;
       if (typeof p.outputDeviceId === "string") state.outputDeviceId = p.outputDeviceId.slice(0, 300);
+      if (typeof p.monitorDeviceId === "string") state.monitorDeviceId = p.monitorDeviceId.slice(0, 300);
       if (typeof p.stopHotkey === "string") {
         const hotkey = normalizeHotkey(p.stopHotkey);
         if (findConflict(state, "stop", hotkey)) throw new Error("Dieses Kürzel gehört schon zu einem Pad.");

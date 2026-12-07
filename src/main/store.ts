@@ -13,7 +13,7 @@ const STANDALONE = /^(num[0-9]|numdec|numadd|numsub|nummult|numdiv|F([1-9]|1\d|2
 const NEEDS_MODIFIER = /^([A-Z0-9]|Space|Enter|Tab|Home|End|PageUp|PageDown|Insert|Delete|Up|Down|Left|Right)$/;
 
 export function emptyState(): State {
-  return { pads: [], volume: 0.8, outputDeviceId: "", stopHotkey: DEFAULT_STOP_HOTKEY };
+  return { pads: [], volume: 0.8, outputDeviceId: "", monitorDeviceId: "", stopHotkey: DEFAULT_STOP_HOTKEY };
 }
 
 // Gibt die bereinigte Schreibweise zurück ("" = kein Kürzel) oder wirft mit einer verständlichen Meldung.
@@ -81,6 +81,7 @@ export function sanitizeState(raw: unknown): State {
   const r = raw as Record<string, unknown>;
   if (typeof r.volume === "number" && r.volume >= 0 && r.volume <= 1) state.volume = r.volume;
   if (typeof r.outputDeviceId === "string") state.outputDeviceId = r.outputDeviceId.slice(0, 300);
+  if (typeof r.monitorDeviceId === "string") state.monitorDeviceId = r.monitorDeviceId.slice(0, 300);
   try {
     if (typeof r.stopHotkey === "string") state.stopHotkey = normalizeHotkey(r.stopHotkey);
   } catch {

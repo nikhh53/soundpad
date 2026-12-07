@@ -21,8 +21,10 @@ const $ = <T extends HTMLElement>(id: string): T => {
 let snap: Snapshot;
 const buffers = new Map<string, AudioBuffer>();
 const active = new Map<string, Set<AudioBufferSourceNode>>();
-let ctx: AudioContext | null = null;
-let master: GainNode | null = null;
+// Zwei Ausgänge: der Hauptausgang (z. B. virtuelles Kabel für Discord) und optional die eigenen Kopfhörer.
+interface Out { ctx: AudioContext; master: GainNode }
+let main: Out | null = null;
+let monitor: Out | null = null;
 
 // ---------- Anzeige-Hilfen ----------
 
@@ -71,16 +73,36 @@ function apply(res: Result<Snapshot>): boolean {
 
 // ---------- Ton ----------
 
-async function ensureAudio(): Promise<AudioContext> {
-  if (!ctx) {
-    ctx = new AudioContext();
-    master = ctx.createGain();
-    master.gain.value = snap.state.volume;
-    master.connect(ctx.destination);
-    if (snap.state.outputDeviceId) await applyOutput();
+async function makeOut(deviceId: string): Promise<Out> {
+  const ctx = new AudioContext();
+  const master = ctx.createGain();
+  master.gain.value = snap.state.volume;
+  master.connect(ctx.destination);
+  if (deviceId) {
+    try {
+      await ctx.setSinkId(deviceId);
+    } catch {
+      showError("Ein Ausgabegerät lässt sich nicht verwenden. Es wird die Standard-Ausgabe genommen.");
+    }
   }
   if (ctx.state === "suspended") await ctx.resume();
-  return ctx;
+  return { ctx, master };
+}
+
+async function ensureAudio(): Promise<Out> {
+  if (!main) main = await makeOut(snap.state.outputDeviceId);
+  if (main.ctx.state === "suspended") await main.ctx.resume();
+  if (snap.state.monitorDeviceId && !monitor) monitor = await makeOut(snap.state.monitorDeviceId);
+  return main;
+}
+
+// Ausgang neu aufbauen, wenn ein Gerät gewechselt wurde.
+async function resetOuts(): Promise<void> {
+  stopAll();
+  await main?.ctx.close();
+  await monitor?.ctx.close();
+  main = null;
+  monitor = null;
 }
 
 async function getBuffer(c: AudioContext, id: string): Promise<AudioBuffer | null> {
@@ -105,41 +127,36 @@ function setHit(id: string, on: boolean): void {
 interface Clip { volume: number; start: number; end: number }
 
 async function play(id: string, clip?: Clip): Promise<void> {
-  const c = await ensureAudio();
-  const buffer = await getBuffer(c, id);
+  const out = await ensureAudio();
+  const buffer = await getBuffer(out.ctx, id);
   const pad = snap.state.pads.find((p) => p.id === id);
   const use = clip ?? pad;
-  if (!buffer || !master || !use) return;
-  const gain = c.createGain();
-  gain.gain.value = use.volume;
-  gain.connect(master);
-  const source = c.createBufferSource();
-  source.buffer = buffer;
-  source.connect(gain);
-  let set = active.get(id);
-  if (!set) active.set(id, (set = new Set()));
-  set.add(source);
-  setHit(id, true);
-  source.onended = () => {
-    set.delete(source);
-    if (set.size === 0) setHit(id, false);
-  };
+  if (!buffer || !use) return;
   const length = use.end > 0 ? Math.min(use.end, buffer.duration) - use.start : undefined;
   if (length !== undefined && length <= 0) return;
-  source.start(0, use.start, length);
+  let set = active.get(id);
+  if (!set) active.set(id, (set = new Set()));
+  const sources = set;
+  setHit(id, true);
+  for (const o of [out, monitor]) {
+    if (!o) continue;
+    const gain = o.ctx.createGain();
+    gain.gain.value = use.volume;
+    gain.connect(o.master);
+    const source = o.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(gain);
+    sources.add(source);
+    source.onended = () => {
+      sources.delete(source);
+      if (sources.size === 0) setHit(id, false);
+    };
+    source.start(0, use.start, length);
+  }
 }
 
 function stopAll(): void {
   for (const set of active.values()) for (const s of [...set]) s.stop();
-}
-
-async function applyOutput(): Promise<void> {
-  if (!ctx) return;
-  try {
-    await ctx.setSinkId(snap.state.outputDeviceId);
-  } catch {
-    showError("Dieses Ausgabegerät lässt sich nicht verwenden. Es wird die Standard-Ausgabe genommen.");
-  }
 }
 
 // ---------- Oberfläche ----------
@@ -207,7 +224,6 @@ function render(): void {
 }
 
 async function loadDevices(askForNames: boolean): Promise<void> {
-  const select = $<HTMLSelectElement>("device");
   if (askForNames) {
     // Gerätenamen gibt Chromium erst nach einer Mikrofon-Freigabe heraus. Es wird nichts aufgenommen: Stream sofort wieder zu.
     try {
@@ -217,14 +233,15 @@ async function loadDevices(askForNames: boolean): Promise<void> {
     }
   }
   const devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audiooutput" && d.deviceId !== "default" && d.deviceId !== "communications");
-  select.replaceChildren();
-  const std = new Option("Standard von Windows", "");
-  select.append(std);
-  devices.forEach((d, i) => select.append(new Option(d.label || `Gerät ${i + 1}`, d.deviceId)));
-  if (devices.some((d) => !d.label) && !askForNames) {
-    select.append(new Option("Gerätenamen anzeigen …", "__names__"));
-  }
-  select.value = devices.some((d) => d.deviceId === snap.state.outputDeviceId) ? snap.state.outputDeviceId : "";
+  const fill = (select: HTMLSelectElement, first: string, current: string): void => {
+    select.replaceChildren();
+    select.append(new Option(first, ""));
+    devices.forEach((d, i) => select.append(new Option(d.label || `Gerät ${i + 1}`, d.deviceId)));
+    if (devices.some((d) => !d.label) && !askForNames) select.append(new Option("Gerätenamen anzeigen …", "__names__"));
+    select.value = devices.some((d) => d.deviceId === current) ? current : "";
+  };
+  fill($<HTMLSelectElement>("device"), "Standard von Windows", snap.state.outputDeviceId);
+  fill($<HTMLSelectElement>("monitor"), "Aus", snap.state.monitorDeviceId);
 }
 
 // ---------- Editor ----------
@@ -270,7 +287,7 @@ function openEditor(pad: Pad): void {
   drawSwatches();
   drawWave();
   editor.showModal();
-  void ensureAudio().then((c) => getBuffer(c, pad.id)).then((b) => {
+  void ensureAudio().then((c) => getBuffer(c.ctx, pad.id)).then((b) => {
     if (editing?.id !== pad.id) return;
     editorBuffer = b;
     drawWave();
@@ -404,7 +421,8 @@ $("stop").addEventListener("click", stopAll);
 $("stop-key").addEventListener("click", () => { capturing = "stop"; $("stop-key").textContent = "Taste drücken …"; });
 $("volume").addEventListener("input", (e) => {
   const v = Number((e.target as HTMLInputElement).value) / 100;
-  if (master) master.gain.value = v;
+  if (main) main.master.gain.value = v;
+  if (monitor) monitor.master.gain.value = v;
   $("volume-label").textContent = `${Math.round(v * 100)}%`;
 });
 $("volume").addEventListener("change", async (e) => apply(await api.setSettings({ volume: Number((e.target as HTMLInputElement).value) / 100 })));
@@ -412,7 +430,13 @@ $("device").addEventListener("change", async (e) => {
   const value = (e.target as HTMLSelectElement).value;
   if (value === "__names__") return void loadDevices(true);
   apply(await api.setSettings({ outputDeviceId: value }));
-  await applyOutput();
+  await resetOuts();
+});
+$("monitor").addEventListener("change", async (e) => {
+  const value = (e.target as HTMLSelectElement).value;
+  if (value === "__names__") return void loadDevices(true);
+  apply(await api.setSettings({ monitorDeviceId: value }));
+  await resetOuts();
 });
 
 window.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drag"); });
