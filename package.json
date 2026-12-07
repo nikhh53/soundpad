@@ -1,0 +1,29 @@
+{
+  "name": "soundpad",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Soundpad: Sounds per Hotkey abspielen, auch im Spiel",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p src/renderer/tsconfig.json && node scripts/copy-static.mjs",
+    "check": "tsc -p tsconfig.json --noEmit && tsc -p src/renderer/tsconfig.json --noEmit",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "start": "npm run build && electron .",
+    "package": "npm run build && electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "electron": "45.3.1",
+    "electron-builder": "^26.18.0",
+    "typescript": "7.0.2"
+  },
+  "build": {
+    "appId": "de.soundpad.app",
+    "productName": "Soundpad",
+    "artifactName": "Soundpad-${version}.${ext}",
+    "directories": { "output": "release" },
+    "files": ["dist/**", "assets/icon.png", "package.json"],
+    "win": { "target": ["portable"] },
+    "electronLanguages": ["de", "en-US"]
+  }
+}

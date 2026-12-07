@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; media-src blob:">
+  <title>Soundpad</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="logo">SOUND<span>PAD</span></div>
+    <div class="status">
+      <span class="chip" id="hotkey-chip"></span>
+      <label class="chip">Ausgabe <select id="device"></select></label>
+      <label class="chip">Lautstärke <input id="volume" type="range" min="0" max="100"><b id="volume-label"></b></label>
+    </div>
+  </header>
+  <div id="notice" hidden></div>
+  <main id="grid"></main>
+  <footer>
+    <button id="add" class="primary">+ Sound hinzufügen</button>
+    <button id="stop">Alles stoppen</button>
+    <button id="stop-key" class="ghost"></button>
+    <span class="hint">Dateien auch einfach ins Fenster ziehen (mp3, wav, ogg, m4a, flac bis 20 MB)</span>
+  </footer>
+  <dialog id="editor">
+    <form method="dialog" id="editor-form">
+      <h2>Pad bearbeiten</h2>
+      <label>Name <input id="ed-name" maxlength="40" autocomplete="off"></label>
+      <label>Tastenkürzel
+        <span class="row"><button type="button" id="ed-key" class="keybtn"></button><button type="button" id="ed-key-clear" class="ghost">Entfernen</button></span>
+      </label>
+      <div class="swatches" id="ed-colors"></div>
+      <p id="ed-error" class="error" hidden></p>
+      <div class="actions">
+        <button type="button" id="ed-delete" class="danger">Löschen</button>
+        <span class="spacer"></span>
+        <button type="button" id="ed-cancel">Abbrechen</button>
+        <button type="submit" class="primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>
