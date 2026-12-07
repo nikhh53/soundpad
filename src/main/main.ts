@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { Pad, PadColor, Result, Snapshot, State } from "../shared/types.js";
 import {
   cleanName, COLORS, emptyState, findConflict, isOwnSoundFile, MAX_PADS, MAX_SOUND_BYTES, nameFromFile, nextColor,
-  normalizeHotkey, sanitizeState, SOUND_EXTENSIONS, soundExtension,
+  normalizeHotkey, sanitizeState, SOUND_EXTENSIONS, soundExtension, validateTrim, validateVolume,
 } from "./store.js";
 
 const dataDir = app.getPath("userData");
@@ -85,7 +85,7 @@ function addSoundFiles(paths: string[]): string[] {
       const id = randomBytes(8).toString("hex");
       const file = `${id}${ext}`;
       copyFileSync(source, join(soundDir, file));
-      const pad: Pad = { id, name: nameFromFile(source), file, hotkey: "", color: nextColor(state.pads) };
+      const pad: Pad = { id, name: nameFromFile(source), file, hotkey: "", color: nextColor(state.pads), volume: 1, start: 0, end: 0 };
       state.pads.push(pad);
     } catch (err) {
       problems.push(`${shown}: ${err instanceof Error ? err.message : String(err)}`);
@@ -132,9 +132,15 @@ function setupIpc(): void {
     try {
       const pad = state.pads.find((p) => p.id === id);
       if (!pad || typeof patch !== "object" || patch === null) return fail("Pad nicht gefunden.");
-      const p = patch as { name?: unknown; hotkey?: unknown; color?: unknown };
+      const p = patch as { name?: unknown; hotkey?: unknown; color?: unknown; volume?: unknown; start?: unknown; end?: unknown };
       if (typeof p.name === "string") pad.name = cleanName(p.name);
       if (typeof p.color === "string" && (COLORS as string[]).includes(p.color)) pad.color = p.color as PadColor;
+      if (typeof p.volume === "number") pad.volume = validateVolume(p.volume);
+      if (typeof p.start === "number" || typeof p.end === "number") {
+        const trim = validateTrim(typeof p.start === "number" ? p.start : pad.start, typeof p.end === "number" ? p.end : pad.end);
+        pad.start = trim.start;
+        pad.end = trim.end;
+      }
       if (typeof p.hotkey === "string") {
         const hotkey = normalizeHotkey(p.hotkey);
         const other = findConflict(state, pad.id, hotkey);

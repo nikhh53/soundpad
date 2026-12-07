@@ -8,6 +8,11 @@ export interface Pad {
   /** Tastenkürzel im Electron-Format, z. B. "num7" oder "Control+F5". Leer = keins. */
   hotkey: string;
   color: PadColor;
+  /** Lautstärke dieses Sounds, 0 bis 1 (Standard 1). */
+  volume: number;
+  /** Schnitt in Sekunden: Start, und Ende (0 = bis zum Ende der Datei). */
+  start: number;
+  end: number;
 }
 
 export interface State {
@@ -36,7 +41,7 @@ export interface SoundpadApi {
   getSnapshot(): Promise<Snapshot>;
   addSounds(paths: string[]): Promise<Result<Snapshot>>;
   pickSounds(): Promise<Result<Snapshot>>;
-  updatePad(id: string, patch: { name?: string; hotkey?: string; color?: PadColor }): Promise<Result<Snapshot>>;
+  updatePad(id: string, patch: { name?: string; hotkey?: string; color?: PadColor; volume?: number; start?: number; end?: number }): Promise<Result<Snapshot>>;
   removePad(id: string): Promise<Result<Snapshot>>;
   setSettings(patch: { volume?: number; outputDeviceId?: string; stopHotkey?: string }): Promise<Result<Snapshot>>;
   readSound(id: string): Promise<ArrayBuffer | null>;

@@ -106,11 +106,36 @@ export function sanitizeState(raw: unknown): State {
         // Ungültiges Kürzel: Pad bleibt, nur ohne Kürzel.
       }
       if (findConflict(state, p.id, hotkey)) hotkey = "";
+      let volume = 1;
+      let trim = { start: 0, end: 0 };
+      try {
+        if (p.volume !== undefined) volume = validateVolume(Number(p.volume));
+      } catch {
+        // Ungültige Lautstärke: Standard.
+      }
+      try {
+        trim = validateTrim(Number(p.start ?? 0), Number(p.end ?? 0));
+      } catch {
+        // Ungültiger Schnitt: ganzer Sound.
+      }
       ids.add(p.id);
-      state.pads.push({ id: p.id, name, file: p.file, hotkey, color: isColor(p.color) ? p.color : COLORS[state.pads.length % COLORS.length]! });
+      state.pads.push({ id: p.id, name, file: p.file, hotkey, color: isColor(p.color) ? p.color : COLORS[state.pads.length % COLORS.length]!, volume, ...trim });
     }
   }
   return state;
+}
+
+// Schnitt prüfen: Start >= 0, Ende 0 (= bis zum Ende) oder mindestens 0,05 s nach dem Start.
+export const MIN_CLIP_SECONDS = 0.05;
+export function validateTrim(start: number, end: number): { start: number; end: number } {
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < 0) throw new Error("Ungültiger Schnitt.");
+  if (end > 0 && end < start + MIN_CLIP_SECONDS) throw new Error("Das Ende muss nach dem Start liegen.");
+  return { start: Math.round(start * 1000) / 1000, end: Math.round(end * 1000) / 1000 };
+}
+
+export function validateVolume(volume: number): number {
+  if (!Number.isFinite(volume) || volume < 0 || volume > 1) throw new Error("Ungültige Lautstärke.");
+  return volume;
 }
 
 export function nextColor(pads: Pad[]): PadColor {

@@ -30,6 +30,11 @@
       <label>Tastenkürzel
         <span class="row"><button type="button" id="ed-key" class="keybtn"></button><button type="button" id="ed-key-clear" class="ghost">Entfernen</button></span>
       </label>
+      <label>Lautstärke dieses Sounds <span class="row"><input id="ed-volume" type="range" min="0" max="100"><b id="ed-volume-label"></b></span></label>
+      <div class="field">Schnitt: Start- und Endgriff ziehen
+        <canvas id="ed-wave" width="680" height="120"></canvas>
+        <span class="row"><span id="ed-trim-label" class="trimlabel"></span><span class="spacer"></span><button type="button" id="ed-trim-reset" class="ghost">Zurücksetzen</button><button type="button" id="ed-preview">▶ Anhören</button></span>
+      </div>
       <div class="swatches" id="ed-colors"></div>
       <p id="ed-error" class="error" hidden></p>
       <div class="actions">

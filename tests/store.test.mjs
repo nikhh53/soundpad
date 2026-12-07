@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanName, describeHotkey, findConflict, isOwnSoundFile, nameFromFile, normalizeHotkey, sanitizeState, soundExtension } from "../dist/main/store.js";
+import { validateTrim, validateVolume, cleanName, describeHotkey, findConflict, isOwnSoundFile, nameFromFile, normalizeHotkey, sanitizeState, soundExtension } from "../dist/main/store.js";
 
 test("Kürzel: Zehnerblock und F-Tasten dürfen allein stehen", () => {
   assert.equal(normalizeHotkey("num7"), "num7");
@@ -42,7 +42,7 @@ test("Namen: aus Dateiname, gekürzt und nie leer", () => {
   assert.throws(() => cleanName("   "), /leer/);
 });
 
-const pad = (id, hotkey) => ({ id, name: `Pad ${id}`, file: `${id}.wav`, hotkey, color: "red" });
+const pad = (id, hotkey) => ({ id, name: `Pad ${id}`, file: `${id}.wav`, hotkey, color: "red", volume: 1, start: 0, end: 0 });
 const A = "aaaaaaaaaaaaaaaa";
 const B = "bbbbbbbbbbbbbbbb";
 
@@ -68,4 +68,20 @@ test("Gespeicherte Daten: kaputte Einträge fallen weg, Doppelte werden entschä
   assert.equal(state.pads[1].hotkey, "");
   assert.equal(state.pads[2].hotkey, "");
   assert.deepEqual(sanitizeState("müll").pads, []);
+});
+
+test("Schnitt und Lautstärke pro Sound werden geprüft", () => {
+  assert.deepEqual(validateTrim(0.5, 0), { start: 0.5, end: 0 });
+  assert.deepEqual(validateTrim(0.1234, 2.5678), { start: 0.123, end: 2.568 });
+  assert.throws(() => validateTrim(-1, 0), /Ungültig/);
+  assert.throws(() => validateTrim(2, 1), /nach dem Start/);
+  assert.throws(() => validateTrim(NaN, 0), /Ungültig/);
+  assert.equal(validateVolume(0.4), 0.4);
+  assert.throws(() => validateVolume(1.5), /Ungültig/);
+});
+
+test("Gespeicherte Daten: kaputte Lautstärke und Schnitt fallen auf Standard", () => {
+  const state = sanitizeState({ pads: [{ ...pad(A, ""), volume: 9, start: 5, end: 1 }, { ...pad(B, ""), volume: 0.5, start: 1, end: 3 }] });
+  assert.deepEqual([state.pads[0].volume, state.pads[0].start, state.pads[0].end], [1, 0, 0]);
+  assert.deepEqual([state.pads[1].volume, state.pads[1].start, state.pads[1].end], [0.5, 1, 3]);
 });
